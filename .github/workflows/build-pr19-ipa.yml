@@ -67,6 +67,9 @@ jobs:
 
   demo-ipa:
     runs-on: xcode-27
+    # Skipped: only the Terminus IPA is needed, and both jobs draw from the
+    # same scarce xcode-27 runner pool.
+    if: ${{ false }}
     continue-on-error: true
     steps:
       - name: Checkout
