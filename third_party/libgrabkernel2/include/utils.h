@@ -12,7 +12,16 @@
 #define LOG_PREFIX ""
 #endif
 
-#define LOG(fmt, ...) printf(LOG_PREFIX fmt, ##__VA_ARGS__)
+// Optional sink for host diagnostics. The iOS app installs a hook so these
+// messages land in its transcript instead of disappearing into stdout.
+extern void (*libgrabkernel2_log_hook)(const char *line);
+
+#define LOG(fmt, ...) do { \
+    char _log_buffer[1024]; \
+    snprintf(_log_buffer, sizeof(_log_buffer), LOG_PREFIX fmt, ##__VA_ARGS__); \
+    fputs(_log_buffer, stdout); \
+    if (libgrabkernel2_log_hook) libgrabkernel2_log_hook(_log_buffer); \
+} while (0)
 
 #define ERRLOG(fmt, ...) LOG("ERROR: " fmt, ##__VA_ARGS__)
 

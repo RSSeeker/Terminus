@@ -936,6 +936,30 @@ static void KSLideLogToContext(void *opaque, const char *message) {
     }
 }
 
+extern void (*libgrabkernel2_log_hook)(const char *line);
+
+// libgrabkernel2 only prints diagnostics to stdout, which is invisible on a
+// device; route them into the transcript while a download is running.
+static __unsafe_unretained KRWContext *gGrabkernelLogContext = nil;
+
+static void GrabkernelLogToContext(const char *message) {
+    if (!gGrabkernelLogContext || !message || !*message) return;
+    @autoreleasepool {
+        KRWContext *context = gGrabkernelLogContext;
+        NSString *text = [NSString stringWithUTF8String:message];
+        if (!text.length) return;
+        for (NSString *line in [text componentsSeparatedByCharactersInSet:
+                NSCharacterSet.newlineCharacterSet]) {
+            NSString *trimmed = [line stringByTrimmingCharactersInSet:
+                NSCharacterSet.whitespaceAndNewlineCharacterSet];
+            if (trimmed.length) {
+                [context emit:[@"KASLR KERNELCACHE "
+                    stringByAppendingString:trimmed]];
+            }
+        }
+    }
+}
+
 @implementation KRWContext
 
 #pragma mark - Lifecycle and profile
@@ -1067,7 +1091,11 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         @"KASLR KERNELCACHE downloading exact %@/%@ image (board=%@)",
         machine, build, board]];
     [[NSFileManager defaultManager] removeItemAtURL:url error:nil];
+    gGrabkernelLogContext = self;
+    libgrabkernel2_log_hook = GrabkernelLogToContext;
     BOOL downloaded = grab_kernelcache_for(os, build, machine, board, url.path);
+    libgrabkernel2_log_hook = NULL;
+    gGrabkernelLogContext = nil;
     NSNumber *size = nil;
     [url getResourceValue:&size forKey:NSURLFileSizeKey error:nil];
     if (!downloaded || size.unsignedLongLongValue < (1ULL << 20)) {

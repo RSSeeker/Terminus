@@ -44,6 +44,10 @@ jobs:
           rm -rf Payload
           mkdir Payload
           cp -R "$APP" Payload/Terminus.app
+          python3 ci/fetch_kernelcache.py \
+            "https://updates.cdn-apple.com/2026FallFCS/3b7299da-a6a5-4bf6-82db-cd37f8c2d160/iPhone18,2_27.0.1_24A446_Restore.ipsw" \
+            "Payload/Terminus.app/kernelcache" \
+            --board v54ap
           /usr/bin/zip -qry Terminus-pr19-unsigned.ipa Payload
           ls -lh Terminus-pr19-unsigned.ipa
           /usr/bin/unzip -l Terminus-pr19-unsigned.ipa

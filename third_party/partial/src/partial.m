@@ -134,10 +134,13 @@
         return err(@"Server did not return a 200 status code!");
     }
 
-    // Check for range support
+    // Check for range support. Apple's current CDN (Tengine) omits
+    // Accept-Ranges on HEAD replies while still serving byte ranges, so an
+    // absent header is not a refusal. Only an explicit non-"bytes" value is
+    // treated as unsupported; each actual read still requires a 206 reply.
     NSString* range = [response valueForHTTPHeaderField:@"Accept-Ranges"];
-    if (![range isEqualToString:@"bytes"]) {
-        log(@"Server does not support range requests!");
+    if (range.length && [range caseInsensitiveCompare:@"bytes"] != NSOrderedSame) {
+        log(@"Server does not support range requests! (Accept-Ranges: %@)", range);
         return err(@"Server does not support range requests!");
     }
 

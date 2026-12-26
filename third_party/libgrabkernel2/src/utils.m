@@ -5,6 +5,8 @@
 #import <UIKit/UIKit.h>
 #endif
 
+void (*libgrabkernel2_log_hook)(const char *line) = NULL;
+
 NSString *fetchSysctlString(const char *name) {
     char buffer[256];
     size_t size = sizeof(buffer);
