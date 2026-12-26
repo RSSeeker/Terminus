@@ -9,6 +9,10 @@ on:
 jobs:
   terminus-ipa:
     runs-on: xcode-27
+    # Skipped: the Terminus IPA is already delivered; only the Demo IPA with
+    # the gravity overlay is needed, and both jobs draw from the same scarce
+    # xcode-27 runner pool.
+    if: ${{ false }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -67,9 +71,6 @@ jobs:
 
   demo-ipa:
     runs-on: xcode-27
-    # Skipped: only the Terminus IPA is needed, and both jobs draw from the
-    # same scarce xcode-27 runner pool.
-    if: ${{ false }}
     continue-on-error: true
     steps:
       - name: Checkout
@@ -103,6 +104,12 @@ jobs:
           rm -rf Payload
           mkdir Payload
           cp -R "$APP" Payload/Demo.app
+          # Bundle the exact-build kernelcache so the Demo app skips the
+          # on-device appledb/CDN kernelcache download path.
+          python3 ../ci/fetch_kernelcache.py \
+            "https://updates.cdn-apple.com/2026FallFCS/3b7299da-a6a5-4bf6-82db-cd37f8c2d160/iPhone18,2_27.0.1_24A446_Restore.ipsw" \
+            "Payload/Demo.app/kernelcache" \
+            --board v54ap
           /usr/bin/zip -qry Demo-pr19-unsigned.ipa Payload
           ls -lh Demo-pr19-unsigned.ipa
           /usr/bin/unzip -l Demo-pr19-unsigned.ipa
