@@ -1,0 +1,114 @@
+name: Build unsigned IPAs (PR #19)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - pr19-ipa
+
+jobs:
+  terminus-ipa:
+    runs-on: xcode-27
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode and SDKs
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Build Terminus (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Terminus.xcodeproj \
+            -target Terminus \
+            -configuration Release \
+            -sdk iphoneos \
+            ARCHS=arm64e \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build 2>&1 | tee terminus-build.log
+
+      - name: Package Terminus IPA
+        run: |
+          set -euo pipefail
+          APP=$(find build -name 'Terminus.app' -type d | head -n 1)
+          echo "App: $APP"
+          test -d "$APP"
+          rm -rf Payload
+          mkdir Payload
+          cp -R "$APP" Payload/Terminus.app
+          /usr/bin/zip -qry Terminus-pr19-unsigned.ipa Payload
+          ls -lh Terminus-pr19-unsigned.ipa
+          /usr/bin/unzip -l Terminus-pr19-unsigned.ipa
+
+      - name: Upload Terminus IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Terminus-pr19-unsigned-ipa
+          path: Terminus-pr19-unsigned.ipa
+
+      - name: Upload Terminus build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: terminus-build-log
+          path: terminus-build.log
+
+  demo-ipa:
+    runs-on: xcode-27
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Demo (unsigned)
+        run: |
+          set -o pipefail
+          cd demo
+          xcodebuild \
+            -project Demo.xcodeproj \
+            -target Demo \
+            -configuration Release \
+            -sdk iphoneos \
+            ARCHS=arm64e \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build 2>&1 | tee demo-build.log
+
+      - name: Package Demo IPA
+        run: |
+          set -euo pipefail
+          cd demo
+          APP=$(find build -name 'Demo.app' -type d | head -n 1)
+          echo "App: $APP"
+          test -d "$APP"
+          rm -rf Payload
+          mkdir Payload
+          cp -R "$APP" Payload/Demo.app
+          /usr/bin/zip -qry Demo-pr19-unsigned.ipa Payload
+          ls -lh Demo-pr19-unsigned.ipa
+          /usr/bin/unzip -l Demo-pr19-unsigned.ipa
+
+      - name: Upload Demo IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Demo-pr19-unsigned-ipa
+          path: demo/Demo-pr19-unsigned.ipa
+
+      - name: Upload Demo build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-build-log
+          path: demo/demo-build.log
